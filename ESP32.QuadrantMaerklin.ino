@@ -10,14 +10,17 @@ constexpr uint16_t QUADRANT_VID = 0x044F;
 constexpr uint16_t QUADRANT_PID = 0x0407;
 constexpr uint32_t THROTTLE_MAX = 65535;
 constexpr uint8_t TRAIN_COUNT = 2;
-constexpr uint8_t TRAIN_IR_ADDRESSES[TRAIN_COUNT] = {24, 25}; // Channels A and B.
+constexpr uint8_t TRAIN_IR_ADDRESSES[TRAIN_COUNT] = {24, 28}; // Channels A and D.
+constexpr char TRAIN_CHANNELS[TRAIN_COUNT] = {'A', 'D'};
 // PCS uses relative commands and 14 MM2 speed steps, not my-world's three speeds.
 // Protocol reference: https://github.com/MBuratto/railuino/blob/master/Railuino/src/Railuino.cpp
 constexpr uint8_t MAX_SPEED_LEVEL = 14;
 constexpr uint8_t RC5_SPEED_UP = 16;
 constexpr uint8_t RC5_SPEED_DOWN = 17;
-constexpr uint32_t THROTTLE_IDLE_MAX = THROTTLE_MAX / 20;
-constexpr uint32_t SPEED_HYSTERESIS = THROTTLE_MAX / 50;
+// The idle detent reads about 26%; the reverse range below it also counts as stop.
+constexpr uint32_t THROTTLE_IDLE_MAX = THROTTLE_MAX * 30 / 100;
+constexpr uint32_t THROTTLE_DRIVE_SPAN = THROTTLE_MAX - THROTTLE_IDLE_MAX;
+constexpr uint32_t SPEED_HYSTERESIS = THROTTLE_DRIVE_SPAN / 50;
 uint8_t estimatedSpeed[TRAIN_COUNT] = {};
 uint8_t targetSpeed[TRAIN_COUNT] = {};
 bool trainArmed[TRAIN_COUNT] = {};
@@ -44,31 +47,74 @@ constexpr uint8_t throttleSpeed(uint16_t value, uint8_t previous) {
   if (value <= THROTTLE_IDLE_MAX) {
     return 0;
   }
+  const uint32_t drive = static_cast<uint32_t>(value) - THROTTLE_IDLE_MAX;
   uint8_t level = previous;
   while (level < MAX_SPEED_LEVEL &&
-         static_cast<uint32_t>(value) >
-             THROTTLE_MAX * (2 * level + 1) / (2 * MAX_SPEED_LEVEL) + SPEED_HYSTERESIS) {
+         drive > THROTTLE_DRIVE_SPAN * (2 * level + 1) / (2 * MAX_SPEED_LEVEL) + SPEED_HYSTERESIS) {
     ++level;
   }
   while (level > 0 &&
-         static_cast<uint32_t>(value) <
-             THROTTLE_MAX * (2 * level - 1) / (2 * MAX_SPEED_LEVEL) - SPEED_HYSTERESIS) {
+         drive < THROTTLE_DRIVE_SPAN * (2 * level - 1) / (2 * MAX_SPEED_LEVEL) - SPEED_HYSTERESIS) {
     --level;
   }
   return level;
 }
 
+constexpr uint16_t RC5_HALFBIT_US = 889;
+constexpr uint16_t RC5_CARRIER_KHZ = 36;
+
+// Mirrors maerklin292xxir.cpp: sendRaw keeps the 50% carrier duty; sendRC5 would use 25%.
+void sendRc5Raw(uint8_t address, uint8_t command, bool toggle) {
+  uint8_t bits[14];
+  bits[0] = 1;
+  bits[1] = (command & 0x40) ? 0 : 1;
+  bits[2] = toggle ? 1 : 0;
+  for (uint8_t i = 0; i < 5; ++i) {
+    bits[3 + i] = (address >> (4 - i)) & 1;
+  }
+  for (uint8_t i = 0; i < 6; ++i) {
+    bits[8 + i] = (command >> (5 - i)) & 1;
+  }
+  // Manchester: logical 1 = space then mark, logical 0 = mark then space.
+  uint8_t levels[28];
+  for (uint8_t i = 0; i < 14; ++i) {
+    levels[i * 2] = bits[i] ? 0 : 1;
+    levels[i * 2 + 1] = bits[i] ? 1 : 0;
+  }
+  uint16_t durations[28];
+  uint16_t length = 0;
+  uint8_t i = 0;
+  while (i < 28 && levels[i] == 0) {
+    ++i;
+  }
+  while (i < 28) {
+    const uint8_t level = levels[i];
+    uint16_t duration = 0;
+    while (i < 28 && levels[i] == level) {
+      duration += RC5_HALFBIT_US;
+      ++i;
+    }
+    durations[length++] = duration;
+  }
+  if ((length & 1) == 0) {
+    --length;
+  }
+  irSender.sendRaw(durations, length, RC5_CARRIER_KHZ);
+}
+
 void sendTrainCommand(uint8_t train, uint8_t command) {
   irToggle = !irToggle;
-  const uint16_t frame = irSender.encodeRC5X(TRAIN_IR_ADDRESSES[train], command, irToggle);
-  // The library supplies the 36 kHz carrier, 889 us half-bits and RC-5 frame gap.
-  irSender.sendRC5(frame, kRC5XBits, 0);
+  sendRc5Raw(TRAIN_IR_ADDRESSES[train], command, irToggle);
+  delay(100); // Same command spacing as the reference speed steps.
   Serial.printf("Train %c | RC5: %u | target: %u | estimated speed: %u\n",
-                'A' + train, command, targetSpeed[train], estimatedSpeed[train]);
+                TRAIN_CHANNELS[train], command, targetSpeed[train], estimatedSpeed[train]);
 }
+
+unsigned throttlePercent(uint16_t value);
 
 void updateTrains(bool available, uint16_t throttle1, uint16_t throttle2, uint32_t session) {
   static uint32_t lastSession = 0;
+  static uint16_t lastUnarmedThrottle[TRAIN_COUNT] = {};
   if (session != lastSession) {
     lastSession = session;
     for (uint8_t train = 0; train < TRAIN_COUNT; ++train) {
@@ -88,7 +134,11 @@ void updateTrains(bool available, uint16_t throttle1, uint16_t throttle2, uint32
     } else if (!trainArmed[train]) {
       if (throttles[train] <= THROTTLE_IDLE_MAX) {
         trainArmed[train] = true;
-        Serial.printf("Train %c armed at idle\n", 'A' + train);
+        Serial.printf("Train %c armed at idle\n", TRAIN_CHANNELS[train]);
+      } else if (throttles[train] != lastUnarmedThrottle[train]) {
+        lastUnarmedThrottle[train] = throttles[train];
+        Serial.printf("Train %c not armed: move THR %u to <= %u%% (now %u%%)\n", TRAIN_CHANNELS[train],
+                      train + 1, throttlePercent(THROTTLE_IDLE_MAX), throttlePercent(throttles[train]));
       }
     } else {
       targetSpeed[train] = throttleSpeed(throttles[train], targetSpeed[train]);
@@ -163,7 +213,7 @@ void setup() {
   Serial.begin(115200);
   delay(1000);
   irSender.begin();
-  Serial.println("IR transmitter: GPIO4, THR 1 -> channel A (RC5 24), THR 2 -> channel B (RC5 25), speed levels 0-14");
+  Serial.println("IR transmitter: GPIO4, THR 1 -> channel A (RC5 24), THR 2 -> channel D (RC5 28), speed levels 0-14");
   Serial.println("Power the track on and set both trains forward before starting");
   Serial.println("Move each throttle to idle to arm; do not use another remote while driving");
   Serial.println("Resetting both speeds with 14 speed-down commands per train");
