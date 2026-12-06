@@ -20,25 +20,66 @@ Each throttle controls its train's forward speed in 14 steps. The idle
 detent is approximately 26%; readings at or below 30% are treated as stop.
 The remaining travel up to full throttle maps to the 14 speed steps.
 
+## Parts
+
+| Part | Image | Source |
+|---|---|---|
+| 360° IR blaster module (VCC, GND, SND, REC) | <img src="doc/360_ir_blaster.png" alt="360° IR blaster module" width="200"> | [AliExpress](https://de.aliexpress.com/item/1005007990773279.html) |
+| USB-C breakout board | <img src="doc/usb_c_breakout.png" alt="USB-C breakout board" width="200"> | [AliExpress](https://de.aliexpress.com/item/1005007318112423.html) |
+
+You also need an ESP32-S3 development board, a Thrustmaster TCA Quadrant,
+and a USB-C to USB-C data cable.
+
 ## Wiring
 
-![Wiring diagram: ESP32-S3, USB-C host breakout, TCA Quadrant, and IR module](wiring.svg)
+![Wiring diagram: ESP32-S3, USB-C host breakout, TCA Quadrant, and IR module](doc/wiring.svg)
 
 ### Quadrant USB connection
 
-Plug the TCA Quadrant into the **USB-C breakout board**, which connects it
-to the ESP32-S3's native USB host interface.
+Connect the TCA Quadrant's USB-C port to the **USB-C breakout board** with
+a USB-C to USB-C data cable. The breakout connects it to the ESP32-S3's
+native USB host interface.
 
 | USB-C breakout | Connection |
 |---|---|
 | D− | ESP32-S3 GPIO19 (USB D−) |
 | D+ | ESP32-S3 GPIO20 (USB D+) |
-| GND | ESP32-S3 GND and USB 5 V supply ground |
-| VBUS | 5 V USB host supply, not 3V3 |
+| GND | ESP32-S3 GND |
+| VBUS | ESP32-S3 development board's 5 V rail, not 3V3 |
+
+Power the development board through its documented input. Verify that its
+5 V pin is available as an output with that power source and can supply
+the Quadrant's current draw. Do not connect a second supply to VBUS.
 
 Use a breakout that exposes the USB 2.0 data lines and is configured as a
 USB-C host/source (pull-ups on CC1 and CC2). A charge-only or sink-configured
 breakout is not suitable as-is.
+
+#### Why a separate USB-C breakout?
+
+Many ESP32-S3 development boards have two USB-C ports: one goes to a
+USB-to-UART chip for flashing and serial logs, and the other ("USB" or
+"OTG") goes to the native USB pins GPIO19/20. The native port looks like
+the right place for the Quadrant, but on typical boards it is wired as a
+**USB device (sink) port**, not a host port:
+
+- **No power out on VBUS.** The port's VBUS is meant to *supply* the board,
+  usually through a diode or power path, so it does not give 5 V to a
+  connected device. The Quadrant would stay unpowered.
+- **Sink CC resistors.** The CC1/CC2 pins have 5.1 kΩ pull-downs that say
+  "I am a device". The Quadrant is also a USB-C device and expects a host
+  with pull-ups, so with a C-to-C cable neither side switches VBUS on and
+  the connection never starts.
+
+The breakout avoids both problems: its VBUS is fed from the board's 5 V
+rail, it is configured as a USB-C source, and its D−/D+ go straight to
+GPIO19/20. The onboard UART port stays free for flashing and the serial
+monitor.
+
+This depends on your board. Some boards have a solder jumper or "USB-OTG"
+option that sends 5 V out of the native port. Check your board's schematic
+before deciding you need the breakout. Do not use the native port and the
+breakout at the same time; they share GPIO19/20.
 
 ### IR module
 
