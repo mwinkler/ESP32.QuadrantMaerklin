@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" role="img" aria-labelledby="title description">
+  <title id="title">ESP32-S3 Märklin Quadrant controller wiring</title>
+  <desc id="description">An ESP32-S3 connects to a USB-C host breakout and the TCA Quadrant, and to an infrared transmitter module on GPIO4. The breakout receives external 5 volt VBUS power; the IR module is powered by 3.3 volts.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172033; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #526078; }
+      .card { fill: #fff; stroke: #cbd5e1; stroke-width: 2; }
+      .card-title { font-size: 21px; font-weight: 700; }
+      .label { font-size: 16px; }
+      .small { font-size: 14px; fill: #526078; }
+      .pin { font-size: 15px; font-weight: 600; }
+      .wire { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+      .data { stroke: #3478c8; }
+      .power3 { stroke: #d24545; }
+      .power5 { stroke: #e68a24; }
+      .ground { stroke: #303b4f; }
+      .signal { stroke: #7b4ab5; }
+      .dash { stroke-dasharray: 9 8; }
+      .chip { fill: #eef4fb; stroke: #6b8eb8; stroke-width: 2; }
+      .port { fill: #f8fafc; stroke: #64748b; stroke-width: 2; }
+      .note { fill: #fff8e7; stroke: #e6bd62; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect width="1400" height="900" fill="#f3f6fa"/>
+  <text x="54" y="58" class="title">ESP32-S3 Märklin Quadrant — wiring</text>
+  <text x="54" y="88" class="subtitle">USB-C breakout provides the Quadrant's USB host connection; the IR board uses 3.3 V and GPIO4.</text>
+
+  <!-- ESP32-S3 -->
+  <rect x="55" y="150" width="390" height="590" rx="18" class="card"/>
+  <text x="82" y="190" class="card-title">ESP32-S3</text>
+  <rect x="155" y="235" width="185" height="340" rx="18" class="chip"/>
+  <text x="205" y="395" class="card-title">ESP32-S3</text>
+  <text x="207" y="421" class="small">development board</text>
+
+  <text x="82" y="275" class="pin">3V3</text>
+  <circle cx="420" cy="270" r="6" fill="#d24545"/>
+  <text x="82" y="325" class="pin">GPIO19 / USB D−</text>
+  <circle cx="420" cy="320" r="6" fill="#3478c8"/>
+  <text x="82" y="375" class="pin">GPIO20 / USB D+</text>
+  <circle cx="420" cy="370" r="6" fill="#3478c8"/>
+  <text x="82" y="425" class="pin">GPIO4 (IR SND)</text>
+  <circle cx="420" cy="420" r="6" fill="#7b4ab5"/>
+  <text x="82" y="475" class="pin">GND</text>
+  <circle cx="420" cy="470" r="6" fill="#303b4f"/>
+
+  <!-- USB-C host breakout -->
+  <rect x="555" y="150" width="365" height="390" rx="18" class="card"/>
+  <text x="580" y="190" class="card-title">USB-C host breakout</text>
+  <text x="580" y="218" class="small">USB 2.0 data + host/source mode</text>
+  <rect x="680" y="260" width="120" height="90" rx="12" class="port"/>
+  <text x="702" y="298" class="label">USB-C</text>
+  <text x="700" y="322" class="small">receptacle</text>
+  <text x="580" y="390" class="pin">D−</text>
+  <circle cx="575" cy="385" r="6" fill="#3478c8"/>
+  <text x="580" y="430" class="pin">D+</text>
+  <circle cx="575" cy="425" r="6" fill="#3478c8"/>
+  <text x="580" y="470" class="pin">VBUS / 5 V</text>
+  <circle cx="575" cy="465" r="6" fill="#e68a24"/>
+  <text x="580" y="510" class="pin">GND</text>
+  <circle cx="575" cy="505" r="6" fill="#303b4f"/>
+
+  <!-- Quadrant -->
+  <rect x="1030" y="170" width="315" height="210" rx="18" class="card"/>
+  <text x="1055" y="210" class="card-title">TCA Quadrant</text>
+  <text x="1055" y="243" class="label">USB device</text>
+  <rect x="1180" y="265" width="105" height="55" rx="20" class="port"/>
+  <text x="1195" y="300" class="small">USB-A plug</text>
+
+  <!-- USB-C cable connection -->
+  <path d="M800 305 H970 V292 H1180" class="wire data"/>
+  <text x="875" y="288" class="small">USB cable</text>
+
+  <!-- IR module -->
+  <rect x="555" y="610" width="365" height="215" rx="18" class="card"/>
+  <text x="580" y="650" class="card-title">360° IR module</text>
+  <text x="580" y="680" class="small">transmit only; leave REC open</text>
+  <text x="580" y="720" class="pin">VCC</text>
+  <circle cx="575" cy="715" r="6" fill="#d24545"/>
+  <text x="580" y="760" class="pin">SND</text>
+  <circle cx="575" cy="755" r="6" fill="#7b4ab5"/>
+  <text x="745" y="720" class="pin">GND</text>
+  <circle cx="735" cy="715" r="6" fill="#303b4f"/>
+  <text x="745" y="760" class="pin">REC</text>
+  <circle cx="735" cy="755" r="6" fill="#94a3b8"/>
+  <path d="M735 755 H785" class="wire dash" stroke="#94a3b8"/>
+  <text x="795" y="760" class="small">not connected</text>
+
+  <!-- External 5V supply -->
+  <rect x="1030" y="590" width="315" height="165" rx="18" class="card"/>
+  <text x="1055" y="630" class="card-title">Regulated 5 V supply</text>
+  <text x="1055" y="665" class="label">+5 V → breakout VBUS</text>
+  <text x="1055" y="695" class="label">GND → common ground</text>
+  <text x="1055" y="728" class="small">Required to power USB host VBUS</text>
+
+  <!-- USB data lines -->
+  <path d="M420 320 H490 V385 H575" class="wire data"/>
+  <path d="M420 370 H510 V425 H575" class="wire data"/>
+
+  <!-- IR module lines -->
+  <path d="M420 270 H475 V715 H575" class="wire power3"/>
+  <path d="M420 420 H495 V755 H575" class="wire signal"/>
+  <path d="M420 470 H520 V560 H735 V715 H990 V695" class="wire ground"/>
+
+  <!-- Host supply lines -->
+  <path d="M575 465 H970 V665 H1030" class="wire power5"/>
+  <path d="M575 505 H990 V695 H1030" class="wire ground"/>
+
+  <!-- Legend and safety -->
+  <rect x="55" y="785" width="390" height="75" rx="12" class="note"/>
+  <text x="75" y="817" class="label" font-weight="700">Important</text>
+  <text x="75" y="842" class="small">Do not connect 5 V to ESP32 GPIO or IR-module VCC.</text>
+  <text x="555" y="865" class="small">Blue: USB data   Red: 3.3 V   Orange: 5 V   Purple: IR signal   Dark: ground</text>
+</svg>

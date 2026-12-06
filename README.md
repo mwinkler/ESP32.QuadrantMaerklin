@@ -4,6 +4,11 @@ An ESP32-S3 sketch that reads throttle axes from a Thrustmaster TCA Quadrant
 USB controller and sends Märklin Power Control Stick (PCS) infrared commands
 to two trains.
 
+> **Status: incomplete proof of concept.** This project is experimental and
+> has not been validated as a complete or reliable train-control system. Use
+> at your own risk; IR delivery is not acknowledged, and the sketch's
+> estimated speed can differ from the train's actual speed.
+
 ## Throttle and train mapping
 
 | Quadrant control | Märklin PCS channel | RC-5 address |
@@ -17,6 +22,26 @@ The remaining travel up to full throttle maps to the 14 speed steps.
 
 ## Wiring
 
+![Wiring diagram: ESP32-S3, USB-C host breakout, TCA Quadrant, and IR module](wiring.svg)
+
+### Quadrant USB connection
+
+Plug the TCA Quadrant into the **USB-C breakout board**, which connects it
+to the ESP32-S3's native USB host interface.
+
+| USB-C breakout | Connection |
+|---|---|
+| D− | ESP32-S3 GPIO19 (USB D−) |
+| D+ | ESP32-S3 GPIO20 (USB D+) |
+| GND | ESP32-S3 GND and USB 5 V supply ground |
+| VBUS | 5 V USB host supply, not 3V3 |
+
+Use a breakout that exposes the USB 2.0 data lines and is configured as a
+USB-C host/source (pull-ups on CC1 and CC2). A charge-only or sink-configured
+breakout is not suitable as-is.
+
+### IR module
+
 Connect the 360-degree IR transmitter/receiver module to the ESP32-S3:
 
 | IR module | ESP32-S3 |
@@ -27,9 +52,7 @@ Connect the 360-degree IR transmitter/receiver module to the ESP32-S3:
 | REC | Leave disconnected |
 
 The module listing specifies 3.3 V operation. Do not power it from 5 V or
-connect a 5 V signal to an ESP32-S3 GPIO. The ESP32-S3 also needs USB host/OTG
-support and suitable 5 V power for the Quadrant; exact connections depend on
-the development board.
+connect a 5 V signal to an ESP32-S3 GPIO.
 
 ## Arduino setup
 
